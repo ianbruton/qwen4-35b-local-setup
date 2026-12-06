@@ -1,0 +1,16 @@
+{
+  "base_url": "http://127.0.0.1:8002/v1",
+  "api_key": "local",
+  "model": "qwen4-35b-a3b",
+  "sampling": {
+    "temperature": 1.0,
+    "top_p": 0.95,
+    "top_k": 20,
+    "min_p": 0,
+    "max_tokens": 8192
+  },
+  "extra_body": {
+    "reasoning_effort": "high"
+  },
+  "notes": "Qwen4 chat template supports reasoning_effort in {low, high, xhigh} only."
+}
