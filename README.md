@@ -129,7 +129,7 @@ See [`compaction/README.md`](compaction/README.md) for our **same-conversation c
 - [`compaction/samesum_example.py`](compaction/samesum_example.py) — minimal stdlib Python reference for any OpenAI-compatible agent loop
 
 ### Preventing Multi-Compaction State Drift (`subtext/` Dual-Channel Register)
-Across 2 to 4 compactions, even KV-preserving summaries can drop early architectural invariants or revert late parameter overrides. See [`subtext/README.md`](subtext/README.md) for our **58-run (3,248-check)** DOE across **Qwen4-35B-A3B (4-bit sparse MoE)** and **Ternary Bonsai 2.5 27B (1.58-bit dense)**, which uncovered a consistent **`~105-word` `<subtext>` register peak (`53/56`)**:
+Across 2 to 4 compactions, even KV-preserving summaries can drop early architectural invariants or revert late parameter overrides. See [`subtext/README.md`](subtext/README.md) for our **58-run (3,248-check)** DOE across **Qwen4-35B-A3B (30 GiB 4-bit sparse MoE)** and **Ternary Bonsai 2.5 27B (5.93 GB 1.76-bit ternary)**, which uncovered a consistent **`~105-word` `<subtext>` register peak (`53/56`)**:
 - **Qwen4-35B-A3B (`effort=low`):** `49/56 -> 53/56` (**`+4`**) at `102.5w` with **`-38%` tokens** and **`-36%` wall time**
 - **Bonsai 2.5 27B (`B=2048` / `B=4096`):** `47/56 -> 53/56` (**`+6`**) and `42/56 -> 53/56` (**`+11`**) at `106-108w`, completely eliminating long-CoT compaction drift
 - Includes [`subtext/subtext_proxy.py`](subtext/subtext_proxy.py), a zero-dependency transparent OpenAI proxy so any unmodified agent or benchmark harness can enable `<subtext>` in one command.

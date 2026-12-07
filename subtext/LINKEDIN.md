@@ -8,7 +8,7 @@ Longer reasoning chains can actually make coding agents WORSE across context com
 
 I just finished a 58-run (3,248-check) controlled experiment on a single local RTX 3090 testing a dead-simple idea: giving an LLM a tiny private `<subtext>` working-memory register at the end of each turn that gets stripped before the user/tool parser sees the output, and re-injected on future turns.
 
-What surprised me wasn't just that it worked. It was how sharply the math converged across two very different architectures and precisions (Qwen4-35B-A3B 4-bit sparse MoE vs. Ternary Bonsai 2.5 27B 1.58-bit dense; both Qwen-lineage, so non-Qwen families are next):
+What surprised me wasn't just that it worked. It was how sharply the math converged across two very different architectures and precisions (Qwen4-35B-A3B 30 GiB 4-bit sparse MoE vs. Ternary Bonsai 2.5 27B 5.93 GB 1.76-bit ternary Qwen 3.8; both Qwen-lineage, so non-Qwen families are next):
 
 1. Longer thinking budgets hurt unconstrained baselines across compactions.
 On Bonsai 27B, scaling the reasoning budget from 1024 -> 2048 -> 4096 tokens caused the standard control baseline to slide from 49/56 -> 47/56 -> 42/56 (zero truncations, pure long-CoT state drift across 2-4 compactions).
@@ -26,6 +26,8 @@ Push the single-layer register past ~138-149 words and ALL THREE drop off a clif
 I added a zero-dependency OpenAI-compatible proxy (`subtext_proxy.py`), full raw DOE telemetry, and strict-XML charts to my open-source local Qwen4 repo so anyone running `llama-server` can test it in one command:
 https://github.com/ianbruton/qwen4-35b-local-setup/tree/main/subtext
 
-Next up: running unmodified Terminal-Bench 2.0 (Docker + Harbor `terminus-2`) A/B through that exact proxy on the 3090.
+Next up:
+1. Running unmodified Terminal-Bench 2.0 (Docker + Harbor `terminus-2`) head-to-head on the 3090 (5.93 GB Bonsai 2.5 vs. 30 GiB Qwen4-35B-A3B).
+2. Training and testing BOTH learned `<subtext>` implementations (QLoRA distillation into non-thinking Qwen4 + a 2x2 architectural KV-graft ablation). Both pipelines are built, self-tested, and queued, just waiting for our paid Google Colab H100 audit to actually land an H100!
 
 #LLM #LocalAI #Qwen #AIAgents #MLOps #OpenSource
