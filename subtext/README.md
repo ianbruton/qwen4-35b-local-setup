@@ -78,9 +78,45 @@ python3 subtext/subtext_proxy.py \
 
 ---
 
+## Public Benchmark Validation: Unmodified Terminal-Bench 2.0 (40 Docker Trials)
+
+To validate both models and our transparent proxy on a real, unmodified public coding-agent benchmark (zero synthetic grading, deterministic pytest verifiers inside Docker), we ran **10 diverse tasks** from **`terminal-bench@2.0`** via unmodified upstream **Harbor `0.28.0` (`terminus-2`, `parser_name=json`)** on a single RTX 3090 across all 4 cells (`5.93 GB Bonsai 2.5` vs `30 GiB Qwen4-35B-A3B` × `control` vs `subtext` proxy = **40 Docker trials**):
+
+![Terminal-Bench 2.0 Head-to-Head: 5.93 GB Bonsai vs 30 GiB Qwen4](charts/terminal_bench_h2h.svg)
+
+### 1. Model Capability Boundary by Difficulty Tier (5.93 GB Ternary vs. 30 GiB 4-Bit MoE)
+
+| Difficulty Tier | 5.93 GB Bonsai 2.5 (`B=2048`) Control | 5.93 GB Bonsai 2.5 Subtext | 30 GiB Qwen4-35B (`effort=low`) Control | 30 GiB Qwen4-35B Subtext |
+|---|---:|---:|---:|---:|
+| **Easy (2)** (`fix-git`, `overfull-hbox`) | `1/2` (`68.1K tok`, `706s`) | `1/2` (`49.1K`, `586s`) | **`2/2`** (`26.5K`, `498s`) | `1/2`* (`25.4K`, `945s`) |
+| **Medium (6)** (`regex-log`, `log-summary`, `merger`, `sqlite`, `openssl`, `nginx`) | **`6/6` (100%!)** (`89.8K`, `911s`) | **`6/6` (100%!)** (`92.5K`, `922s`) | **`6/6` (100%!)** (`97.8K`, `1,032s`) | **`6/6` (100%!)** (`78.6K`, `903s`) |
+| **Hard (2)** (`configure-git-webserver`, `cancel-async-tasks`) | `0/2` (`38.3K`, `478s`) | `0/2` (`23.2K`, `362s`) | **`2/2` (100%!)** (`49.4K`, `954s`) | **`2/2` (100%!)** (**`19.1K` [-61%]**, **`409s` [-57%]**) |
+| **All 10 Tasks** | **`7/10` (70%)** (`196.2K`, `2,095s`) | **`7/10` (70%)** (`164.9K` [-16%], `1,869s`) | **`10/10` (100%!)** (`173.7K`, `2,484s`) | **`9/10` (90%)** (`123.2K` [-29%], `2,257s`) |
+
+*\*Single disagreement across all 20 matched pairs: Qwen4 Subtext hit Harbor's `750s` `AgentTimeoutError` on `overfull-hbox` (`0/16` `<subtext>` compliance).*
+
+- **6/6 Medium parity at 5.1× smaller weight footprint:** On all 6 real-world Medium Linux engineering tasks, the **5.93 GB 1.76-bit ternary Bonsai 2.5 27B** tied 30 GiB Qwen4 **`6/6` (100%)**, and on Control actually used fewer tokens (`89.8K` vs `97.8K`) and finished faster (`911s` vs `1,032s`) than the 30 GiB MoE.
+- **Hard-tier escalation boundary:** 30 GiB Qwen4 swept **`2/2` Hard** (`10/10` overall) while 5.93 GB Bonsai went `0/2`, mapping out a clean local routing boundary (`Medium -> 5.93 GB Bonsai pool`, `Hard -> 30 GiB Qwen4`).
+
+### 2. Four-Pile Stratified `<subtext>` Analysis (Intent-to-Treat vs. Per-Protocol)
+
+Because `terminus-2`'s default `json` parser instructs the model to output strict JSON only, prompt-only `<subtext>` was suppressed (`<50%` turns) on 16/20 trials. Splitting the 40 trials by actual execution pile reveals a sharp signal:
+
+| Stratified Pile | Model | Tasks | Pass (Ctrl vs Sub) | Completion Tokens Δ | Wall Time Δ |
+|---|---|---:|---|---:|---:|
+| **Complied (`>=50%` turns)** | **Both combined** | 4 | `4/4` vs `4/4` | `89.4K -> 33.2K` (**`-62.8%`**) | `817s -> 364s` (**`-55.4%`**) |
+| **Qwen4 Hard Tier** | **Qwen4-35B** | 2 | `2/2` vs `2/2` | `49.4K -> 19.1K` (**`-61.3%`**) | `954s -> 409s` (**`-57.2%`**) |
+| **Matched BOTH PASS** | **Qwen4-35B** | 9 | `9/9` vs `9/9` | `149.6K -> 99.5K` (**`-33.5%`**) | `2,038s -> 1,355s` (**`-33.5%`**) |
+| **Matched BOTH FAIL** | **Bonsai 27B** | 3 | `0/3` vs `0/3` | `96.6K -> 64.6K` (**`-33.2%`**) | `1,069s -> 854s` (**`-20.1%`**) |
+| **Suppressed (`<50%` turns)** | **Bonsai 27B** | 4 | `4/4` vs `4/4` | `41.5K -> 77.2K` (`+85.9%` friction) | `470s -> 755s` (`+60.5%`) |
+
+When `<subtext>` actually fired (`>=50%` turns), it delivered **4-for-4 massive wins (`-62.8%` tokens, `-55.4%` wall)**; when fought by strict-JSON formatting on Bonsai, prompt conflict added friction. That directly motivates both testing `terminus-2`'s XML parser (`parser_name=xml`) and training `<subtext>` natively via QLoRA (queued in our [Colab H100 audit](https://github.com/ianbruton/colab-h100-availability-audit)).
+
+---
+
 ## Reproducing the Charts
 
-Raw verified DOE telemetry is stored in [`data/master_doe_report.json`](data/master_doe_report.json). Regenerate both SVG charts with:
+Raw verified telemetry is stored in [`data/master_doe_report.json`](data/master_doe_report.json), [`data/tb2_h2h10_bonsai.json`](data/tb2_h2h10_bonsai.json), and [`data/tb2_h2h10_qwen4.json`](data/tb2_h2h10_qwen4.json). Regenerate all three SVG charts with:
 
 ```sh
 python3 subtext/plot_results.py

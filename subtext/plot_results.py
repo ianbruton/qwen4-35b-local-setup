@@ -235,6 +235,156 @@ def render_width_cliff_svg(report: dict[str, Any]) -> str:
     return svg
 
 
+def render_tb2_h2h_svg(b_data: dict[str, Any], q_data: dict[str, Any]) -> str:
+    """Stacked 2-panel 880x700 SVG: (1) 5.93 GB Bonsai vs 30 GiB Qwen4 by tier; (2) 4-pile <subtext> token delta."""
+    W, H = 880, 700
+    bg, panel, grid = "#0f172a", "#1e293b", "#334155"
+    fg, subfg = "#ffffff", "#cbd5e1"
+    cyan, green, rose, amber = "#38bdf8", "#34d399", "#fb7185", "#fbbf24"
+
+    tiers = {
+        "fix-git": "Easy", "overfull-hbox": "Easy",
+        "regex-log": "Medium", "log-summary-date-ranges": "Medium",
+        "multi-source-data-merger": "Medium", "sqlite-db-truncate": "Medium",
+        "openssl-selfsigned-cert": "Medium", "nginx-request-logging": "Medium",
+        "configure-git-webserver": "Hard", "cancel-async-tasks": "Hard",
+    }
+
+    def pct(d: dict[str, Any], tier: str | None, arm: str) -> tuple[int, int]:
+        ts = [t for t in d["tasks"] if (tier is None or tiers[t] == tier)]
+        p = sum(1 for t in ts if d["results"][t][arm]["passed"])
+        return p, len(ts)
+
+    # Panel 1: Grouped pass-rate bars (Control) across Easy / Medium / Hard / Overall
+    p1_y0, p1_y1 = 154, 314
+    p1_h = p1_y1 - p1_y0
+    p1_groups = [
+        ("Easy (2)", pct(b_data, "Easy", "control"), pct(q_data, "Easy", "control")),
+        ("Medium (6)", pct(b_data, "Medium", "control"), pct(q_data, "Medium", "control")),
+        ("Hard (2)", pct(b_data, "Hard", "control"), pct(q_data, "Hard", "control")),
+        ("All 10 Tasks", pct(b_data, None, "control"), pct(q_data, None, "control")),
+    ]
+    p1_bars = []
+    for gi, (lbl, (bp, bn), (qp, qn)) in enumerate(p1_groups):
+        gx = 104 + gi * 184
+        bh = (bp / bn) * p1_h
+        qh = (qp / qn) * p1_h
+        b_txt = f"{bp}/{bn}"
+        q_txt = f"{qp}/{qn}"
+        p1_bars.append(
+            f'<rect x="{gx}" y="{p1_y1 - bh:.1f}" width="54" height="{max(4.0, bh):.1f}" fill="{amber}" rx="5"/>'
+            f'<text x="{gx+27}" y="{(p1_y1 - bh + 22) if bh >= 34 else (p1_y1 - bh - 8):.1f}" text-anchor="middle" '
+            f'fill="{bg if bh >= 34 else amber}" font-family="{FONT_MONO}" font-size="14" font-weight="800">{b_txt}</text>'
+            f'<rect x="{gx+62}" y="{p1_y1 - qh:.1f}" width="54" height="{max(4.0, qh):.1f}" fill="{cyan}" rx="5"/>'
+            f'<text x="{gx+89}" y="{(p1_y1 - qh + 22) if qh >= 34 else (p1_y1 - qh - 8):.1f}" text-anchor="middle" '
+            f'fill="{bg if qh >= 34 else cyan}" font-family="{FONT_MONO}" font-size="14" font-weight="800">{q_txt}</text>'
+            f'<text x="{gx+58}" y="{p1_y1+24}" text-anchor="middle" fill="{fg}" font-family="{FONT_SANS}" font-size="14" font-weight="700">{lbl}</text>'
+        )
+    # Callout under Medium
+    p1_bars.append(
+        f'<text x="346" y="{p1_y1+44}" text-anchor="middle" fill="{green}" font-family="{FONT_MONO}" font-size="12" font-weight="700">6/6 tie (Bonsai faster!)</text>'
+    )
+
+    p1_grid = []
+    for pct_v in (0, 50, 100):
+        gy = p1_y1 - (pct_v / 100.0) * p1_h
+        p1_grid.append(
+            f'<line x1="80" y1="{gy:.1f}" x2="822" y2="{gy:.1f}" stroke="{grid}" stroke-width="1.2" stroke-dasharray="4,4"/>'
+            f'<text x="70" y="{gy+5:.1f}" text-anchor="end" fill="{subfg}" font-family="{FONT_MONO}" font-size="13">{pct_v}%</text>'
+        )
+
+    # Panel 2: Stratified <subtext> completion-token delta (%) vs Control (diverging around x_zero)
+    def tok_delta(d: dict[str, Any], ts: list[str]) -> tuple[float, float]:
+        ct = sum(d["results"][t]["control"]["proxy_completion_tokens"] for t in ts)
+        st = sum(d["results"][t]["subtext"]["proxy_completion_tokens"] for t in ts)
+        cw = sum(d["results"][t]["control"]["wall_s"] for t in ts)
+        sw = sum(d["results"][t]["subtext"]["wall_s"] for t in ts)
+        return 100.0 * (st - ct) / max(1, ct), 100.0 * (sw - cw) / max(1e-6, cw)
+
+    b_pass = [t for t in b_data["tasks"] if b_data["results"][t]["control"]["passed"] and b_data["results"][t]["subtext"]["passed"]]
+    b_comp = [t for t in b_pass if b_data["results"][t]["subtext"]["subtext_turns"] / max(1, b_data["results"][t]["subtext"]["proxy_turns"]) >= 0.5]
+    b_supp = [t for t in b_pass if t not in b_comp]
+    b_fail = [t for t in b_data["tasks"] if not b_data["results"][t]["control"]["passed"] and not b_data["results"][t]["subtext"]["passed"]]
+    q_pass = [t for t in q_data["tasks"] if q_data["results"][t]["control"]["passed"] and q_data["results"][t]["subtext"]["passed"]]
+    q_comp = [t for t in q_pass if q_data["results"][t]["subtext"]["subtext_turns"] / max(1, q_data["results"][t]["subtext"]["proxy_turns"]) >= 0.5]
+    q_hard = [t for t in q_data["tasks"] if tiers[t] == "Hard"]
+
+    # Combined complied (>=50% turns) across both models
+    ct_c = sum(b_data["results"][t]["control"]["proxy_completion_tokens"] for t in b_comp) + sum(q_data["results"][t]["control"]["proxy_completion_tokens"] for t in q_comp)
+    st_c = sum(b_data["results"][t]["subtext"]["proxy_completion_tokens"] for t in b_comp) + sum(q_data["results"][t]["subtext"]["proxy_completion_tokens"] for t in q_comp)
+    cw_c = sum(b_data["results"][t]["control"]["wall_s"] for t in b_comp) + sum(q_data["results"][t]["control"]["wall_s"] for t in q_comp)
+    sw_c = sum(b_data["results"][t]["subtext"]["wall_s"] for t in b_comp) + sum(q_data["results"][t]["subtext"]["wall_s"] for t in q_comp)
+    comb_dt = 100.0 * (st_c - ct_c) / max(1, ct_c)
+    comb_dw = 100.0 * (sw_c - cw_c) / max(1e-6, cw_c)
+
+    qh_dt, qh_dw = tok_delta(q_data, q_hard)
+    qp_dt, qp_dw = tok_delta(q_data, q_pass)
+    bf_dt, bf_dw = tok_delta(b_data, b_fail)
+    bs_dt, bs_dw = tok_delta(b_data, b_supp)
+
+    piles = [
+        ("Complied ≥50% (Both, n=4)", comb_dt, f"{comb_dt:+.1f}% tok | {comb_dw:+.1f}% wall", green),
+        ("Qwen4 Hard PASS (n=2)", qh_dt, f"{qh_dt:+.1f}% tok | {qh_dw:+.1f}% wall", green),
+        ("Qwen4 Matched PASS (n=9)", qp_dt, f"{qp_dt:+.1f}% tok | {qp_dw:+.1f}% wall", cyan),
+        ("Bonsai Matched FAIL (n=3)", bf_dt, f"{bf_dt:+.1f}% wasted | {bf_dw:+.1f}% wall", cyan),
+        ("Bonsai Suppressed &lt;50% (n=4)", bs_dt, f"{bs_dt:+.1f}% friction | {bs_dw:+.1f}% wall", rose),
+    ]
+
+    x_zero = 530.0
+    scale = 2.0  # 100% -> 200px
+    p2_rows = []
+    for idx, (plbl, dval, dnote, col) in enumerate(piles):
+        ry = 468 + idx * 40
+        bw = min(240.0, abs(dval) * scale)
+        bx = x_zero - bw if dval < 0 else x_zero
+        if dval < 0:
+            note_x = x_zero + 10
+            anchor = "start"
+        else:
+            note_x = x_zero - 10
+            anchor = "end"
+        p2_rows.append(
+            f'<text x="48" y="{ry+18}" fill="{fg}" font-family="{FONT_SANS}" font-size="13" font-weight="600">{plbl}</text>'
+            f'<rect x="{bx:.1f}" y="{ry}" width="{bw:.1f}" height="26" fill="{col}" rx="4" opacity="0.92"/>'
+            f'<text x="{note_x:.1f}" y="{ry+18}" text-anchor="{anchor}" fill="{col}" font-family="{FONT_MONO}" font-size="12" font-weight="700">{dnote}</text>'
+        )
+
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">
+  <rect width="{W}" height="{H}" fill="{bg}" rx="14"/>
+  <text x="36" y="42" fill="{fg}" font-family="{FONT_SANS}" font-size="22" font-weight="800">
+    Terminal-Bench 2.0 (40 Docker Trials): 5.93 GB Bonsai vs 30 GiB Qwen4
+  </text>
+  <text x="36" y="66" fill="{subfg}" font-family="{FONT_MONO}" font-size="13">
+    Unmodified Harbor 0.28 + terminus-2 | Single RTX 3090 (24 GB) | Deterministic pytest grading
+  </text>
+
+  <!-- Panel 1 -->
+  <rect x="28" y="84" width="824" height="294" fill="{panel}" rx="10"/>
+  <text x="48" y="114" fill="{fg}" font-family="{FONT_SANS}" font-size="16" font-weight="700">
+    1. Pass Rate by Difficulty Tier (Control Baseline)
+  </text>
+  <rect x="466" y="100" width="13" height="13" fill="{amber}" rx="3"/>
+  <text x="486" y="112" fill="{fg}" font-family="{FONT_SANS}" font-size="13" font-weight="600">Bonsai 2.5 (5.93 GB)</text>
+  <rect x="652" y="100" width="13" height="13" fill="{cyan}" rx="3"/>
+  <text x="672" y="112" fill="{fg}" font-family="{FONT_SANS}" font-size="13" font-weight="600">Qwen4-35B (30 GiB)</text>
+  {"".join(p1_grid)}
+  {"".join(p1_bars)}
+
+  <!-- Panel 2 -->
+  <rect x="28" y="394" width="824" height="284" fill="{panel}" rx="10"/>
+  <text x="48" y="424" fill="{fg}" font-family="{FONT_SANS}" font-size="16" font-weight="700">
+    2. Stratified &lt;subtext&gt; Token Efficiency vs Control (Left = Fewer Tokens)
+  </text>
+  <text x="48" y="446" fill="{subfg}" font-family="{FONT_MONO}" font-size="12">
+    When &lt;subtext&gt; fires (&gt;=50% turns), tokens drop -62.8%; JSON-only suppression adds friction
+  </text>
+  <line x1="{x_zero:.1f}" y1="460" x2="{x_zero:.1f}" y2="664" stroke="{subfg}" stroke-width="1.5" stroke-dasharray="4,3"/>
+  {"".join(p2_rows)}
+</svg>
+'''
+    return svg
+
+
 def main() -> int:
     report = json.loads(DATA_PATH.read_text(encoding="utf-8"))
     CHARTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -244,6 +394,15 @@ def main() -> int:
     ET.fromstring(s2)
     (CHARTS_DIR / "thinking_budget_phase_diagram.svg").write_text(s1, encoding="utf-8")
     (CHARTS_DIR / "width_cliff_curve.svg").write_text(s2, encoding="utf-8")
+    tb_b = ROOT / "data" / "tb2_h2h10_bonsai.json"
+    tb_q = ROOT / "data" / "tb2_h2h10_qwen4.json"
+    if tb_b.exists() and tb_q.exists():
+        s3 = render_tb2_h2h_svg(
+            json.loads(tb_b.read_text(encoding="utf-8")),
+            json.loads(tb_q.read_text(encoding="utf-8")),
+        )
+        ET.fromstring(s3)
+        (CHARTS_DIR / "terminal_bench_h2h.svg").write_text(s3, encoding="utf-8")
     print("Generated crisp high-contrast SVGs in", CHARTS_DIR)
     return 0
 
