@@ -2,9 +2,11 @@
 
 When running long-horizon coding agents inside a fast local context window (like `24gb-49k-fast` at **171.7 tok/s** with [`samesum`](../compaction/README.md) compaction), context resets introduce a silent failure mode: **state drift**. Across 2 to 4 compactions, models either forget early architectural invariants (`L2/L3`) or revert to superseded constants when overriding late parameters (`L1`).
 
-We ran a **58-run (3,248-check)** Design-of-Experiments (DOE) study across two completely different local architectures on a single **RTX 3090 (24 GB)**:
-- **Qwen4-35B-A3B (`UD-IQ4_XS`)**: 35B MoE (3B active), tested with `reasoning_effort=low` and `reasoning_effort=none`
-- **Ternary Bonsai 2.5 27B (`PTQ1_0`)**: 27B dense ternary model, swept across **6 thinking budgets** (`B = 0, 512, 1024, 2048, 4096, ∞`)
+We ran a **58-run (3,248-check)** Design-of-Experiments (DOE) study across two distinct model architectures and weight precisions on a single **RTX 3090 (24 GB)**:
+- **Qwen4-35B-A3B (`UD-IQ4_XS`)**: 4-bit sparse 35B MoE (3B active, 256 experts, 20B PLE table), tested with `reasoning_effort=low` and `reasoning_effort=none`
+- **Ternary Bonsai 2.5 27B (`PTQ1_0`)**: 1.58-bit ternary 27B dense model (Qwen3.x lineage), swept across **6 thinking budgets** (`B = 0, 512, 1024, 2048, 4096, ∞`)
+
+*(Scope note: both models share Qwen lineage despite having very different architectures and precisions, sparse 4-bit MoE vs. dense 1.58-bit ternary. Testing a non-Qwen model family is the next step for full cross-family generalization.)*
 
 ---
 
@@ -12,8 +14,8 @@ We ran a **58-run (3,248-check)** Design-of-Experiments (DOE) study across two c
 
 ![Thinking Budget Phase Diagram and Cross-Architecture Peak](charts/thinking_budget_phase_diagram.svg)
 
-### 1. A Universal `~105-Word` Register Invariant Across Architectures
-Across **three completely independent peak runs** spanning both a 35B MoE and a 27B dense ternary model, a single-layer (`K=1`) `<subtext>` register emitting **`~103 to 108 words`** hits the **exact same peak score (`53/56`)** and the **exact same sub-score breakdown (`L2=23/24`, `L1=30/32`)**:
+### 1. A Consistent `~105-Word` Register Peak Across Sparse MoE and Dense Ternary
+Across **three independent peak runs** spanning both a 4-bit sparse 35B MoE and a 1.58-bit ternary 27B dense model, a single-layer (`K=1`) `<subtext>` register emitting **`~103 to 108 words`** hits the **exact same peak score (`53/56`)** and the **exact same sub-score breakdown (`L2=23/24`, `L1=30/32`)**:
 
 | Model & Thinking Budget | `control` | Best `<subtext>` (`K=1`) | Actual Words | Lift vs Control | Efficiency / Notes |
 |---|---:|---:|---:|---:|---|

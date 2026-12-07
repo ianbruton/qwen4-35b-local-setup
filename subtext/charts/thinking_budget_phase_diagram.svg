@@ -25,7 +25,7 @@
   <!-- Panel 2 -->
   <rect x="28" y="398" width="824" height="266" fill="#1e293b" rx="10"/>
   <text x="48" y="428" fill="#ffffff" font-family="Inter, ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">
-    2. Universal ~105-Word Peak Across Architectures (53/56: L2=23/24, L1=30/32)
+    2. Consistent ~105-Word Peak: 4-bit Sparse MoE vs 1.58-bit Dense (53/56)
   </text>
   <line x1="84" y1="602" x2="820" y2="602" stroke="#334155" stroke-width="1.5"/>
   <line x1="84" y1="471.4" x2="820" y2="471.4" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="5,4"/>

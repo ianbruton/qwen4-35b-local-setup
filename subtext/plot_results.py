@@ -134,7 +134,7 @@ def render_phase_svg(report: dict[str, Any]) -> str:
   <!-- Panel 2 -->
   <rect x="28" y="398" width="824" height="266" fill="{panel}" rx="10"/>
   <text x="48" y="428" fill="{fg}" font-family="{FONT_SANS}" font-size="16" font-weight="700">
-    2. Universal ~105-Word Peak Across Architectures (53/56: L2=23/24, L1=30/32)
+    2. Consistent ~105-Word Peak: 4-bit Sparse MoE vs 1.58-bit Dense (53/56)
   </text>
   <line x1="{rx0}" y1="{ry1}" x2="{rx1}" y2="{ry1}" stroke="{grid}" stroke-width="1.5"/>
   <line x1="{rx0}" y1="{ceil_y:.1f}" x2="{rx1}" y2="{ceil_y:.1f}" stroke="{amber}" stroke-width="1.5" stroke-dasharray="5,4"/>

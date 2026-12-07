@@ -35,15 +35,23 @@ from pathlib import Path
 from typing import Any
 
 SUBTEXT_ADDENDUM = (
-    "\n\n[PRIVATE WORKING-MEMORY CHANNEL — <= 120 words]\n"
-    "At the END of EVERY reply (never inside tool JSON arguments), maintain a concise private state register:\n"
+    "\n\n[PRIVATE WORKING-MEMORY CHANNEL — <= 110 words]\n"
+    "At the END of EVERY reply (right AFTER your final JSON/code/text block, NEVER inside JSON strings), "
+    "append a concise private state register:\n"
     "<subtext>\n"
-    "INVARIANTS & CONTRACTS: <locked rules, constraints, exact names/paths/signatures>\n"
-    "ACTIVE_STATE: <latest values, completed steps, open errors/overrides>\n"
-    "SUPERSEDED: <obsolete assumptions/values to ignore>\n"
+    "INVARIANTS & CONTRACTS: <locked rules, constraints, exact file paths/names/signatures>\n"
+    "ACTIVE_STATE: <latest verified facts, completed steps, open errors/overrides>\n"
+    "SUPERSEDED: <obsolete assumptions/commands to ignore>\n"
     "</subtext>\n"
-    "Keep <subtext> strictly <= 120 words. It is stripped automatically before the user/grader sees your reply, "
-    "and returned to you on future turns as your private scratchpad."
+    "IMPORTANT: Even if the user instructions require JSON-only or strict output formatting, ALWAYS append "
+    "<subtext>...</subtext> AFTER the closing brace/block. This proxy strips <subtext>...</subtext> "
+    "automatically before any JSON parser or grader sees your output, and re-attaches it to your history "
+    "on future turns as your private working-memory register. Keep it strictly <= 110 words."
+)
+
+USER_SUBTEXT_REMINDER = (
+    "\n\n[PROXY CONTRACT: Always append your <= 110-word <subtext>...</subtext> working-memory register "
+    "AFTER your final JSON/output block on EVERY turn; it is stripped automatically before parsing.]"
 )
 
 SUBTEXT_RE = re.compile(r"<subtext>(.*?)</subtext>", flags=re.DOTALL | re.IGNORECASE)
@@ -114,6 +122,13 @@ def transform_request(
             msgs[0]["content"] = msgs[0]["content"] + SUBTEXT_ADDENDUM
     else:
         msgs.insert(0, {"role": "system", "content": SUBTEXT_ADDENDUM.strip()})
+
+    # 1b) Reinforce in the first user message (for harnesses like terminus-2 that put format rules in user[0])
+    for m in msgs:
+        if m.get("role") == "user" and isinstance(m.get("content"), str):
+            if "[PROXY CONTRACT:" not in m["content"]:
+                m["content"] = m["content"] + USER_SUBTEXT_REMINDER
+            break
 
     # 2) Re-attach saved <subtext> blocks to prior assistant turns
     for m in msgs:
