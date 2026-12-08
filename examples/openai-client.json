@@ -6,11 +6,22 @@
     "temperature": 1.0,
     "top_p": 0.95,
     "top_k": 20,
-    "min_p": 0,
+    "min_p": 0.0,
+    "presence_penalty": 0.0,
+    "repeat_penalty": 1.0,
+    "max_tokens": 16384
+  },
+  "sampling_non_thinking": {
+    "temperature": 0.7,
+    "top_p": 0.80,
+    "top_k": 20,
+    "min_p": 0.0,
+    "presence_penalty": 1.5,
+    "repeat_penalty": 1.0,
     "max_tokens": 8192
   },
   "extra_body": {
     "reasoning_effort": "high"
   },
-  "notes": "Qwen4 chat template supports reasoning_effort in {low, high, xhigh} only."
+  "notes": "Qwen4 supports reasoning_effort in {low, high, xhigh} plus none/off to disable thinking (medium is unsupported). Use high for coding/agents and disable preserve_thinking in long multi-turn loops."
 }

@@ -1,0 +1,30 @@
+{
+  "base_url": "http://127.0.0.1:8003/v1",
+  "api_key": "local",
+  "model": "bonsai-2.5-27b",
+  "sampling_thinking": {
+    "temperature": 1.0,
+    "top_p": 0.95,
+    "top_k": 20,
+    "min_p": 0.05,
+    "presence_penalty": 0.0,
+    "repeat_penalty": 1.0,
+    "max_tokens": 16384
+  },
+  "sampling_instruct": {
+    "temperature": 0.7,
+    "top_p": 0.80,
+    "top_k": 20,
+    "min_p": 0.0,
+    "presence_penalty": 1.5,
+    "repeat_penalty": 1.0,
+    "max_tokens": 8192
+  },
+  "extra_body": {
+    "chat_template_kwargs": {
+      "enable_thinking": true,
+      "reasoning_effort": "medium"
+    }
+  },
+  "notes": "Bonsai 2.5 defaults to xhigh; low is unsupported. Use native reasoning_effort='medium' over hard token chops and keep max_tokens >= 16384."
+}

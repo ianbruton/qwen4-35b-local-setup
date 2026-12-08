@@ -4,6 +4,7 @@ set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 
 sh -n "$ROOT/serve.sh"
+sh -n "$ROOT/bonsai/serve-bonsai.sh"
 sh -n "$ROOT/examples/request.sh"
 
 for profile in \
@@ -54,4 +55,22 @@ assert mod.extract_valid_summary({"choices": [{"finish_reason": "length", "messa
 assert mod.extract_valid_summary({"choices": [{"finish_reason": "stop", "message": {"content": "", "tool_calls": [{}]}}]}) is None
 PY
 
-printf 'OK: all 6 Qwen4 profiles, compaction helper, and safety checks passed\n'
+# Verify Bonsai 2.5 profiles, effort=medium default, effort=off sampling, and low rejection
+for bprof in 24gb-32k-f16 24gb-64k-q8 12gb-16k-q8; do
+    bout=$("$ROOT/bonsai/serve-bonsai.sh" --profile "$bprof" --dry-run)
+    printf '%s\n' "$bout" | grep -q -- "--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.05"
+    printf '%s\n' "$bout" | grep -q -- '"reasoning_effort":"medium"'
+    printf '%s\n' "$bout" | grep -q -- "--spec-type draft-mtp --spec-draft-n-min 0 --spec-draft-n-max 3 --spec-draft-p-min 0"
+done
+
+"$ROOT/bonsai/serve-bonsai.sh" --profile 24gb-32k-f16 --effort off --dry-run | grep -q -- "--temp 0.7 --top-p 0.80 --top-k 20 --min-p 0 --presence-penalty 1.5"
+if "$ROOT/bonsai/serve-bonsai.sh" --profile 24gb-32k-f16 --effort low --dry-run >/dev/null 2>&1; then
+    printf 'FAIL: Bonsai should reject unsupported effort=low\n' >&2
+    exit 1
+fi
+if "$ROOT/bonsai/serve-bonsai.sh" --profile ../etc/passwd --dry-run >/dev/null 2>&1; then
+    printf 'FAIL: Bonsai path traversal profile name should be rejected\n' >&2
+    exit 1
+fi
+
+printf 'OK: all 6 Qwen4 profiles, 3 Bonsai profiles, compaction helper, and safety checks passed\n'

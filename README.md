@@ -112,11 +112,23 @@ Preview the exact `llama-server` command without launching it:
 
 Recommended sampling defaults (applied on the server and mirrored in [`examples/openai-client.json`](examples/openai-client.json)):
 
-- `temperature`: `1.0`
-- `top_p`: `0.95`
-- `top_k`: `20`
-- `min_p`: `0`
-- **`reasoning_effort` gotcha:** Qwen4's chat template supports **`low`**, **`high`**, and **`xhigh`** only (passing `"medium"` is not supported by the template).
+| Mode | `temperature` | `top_p` | `top_k` | `min_p` | `presence_penalty` | `max_tokens` |
+|---|---:|---:|---:|---:|---:|---:|
+| **Thinking ON** (agents & coding) | `1.0` | `0.95` | `20` | `0.0` | `0.0` | `>= 16384` |
+| **Thinking OFF** (fast instruct/chat) | `0.7` | `0.80` | `20` | `0.0` | `1.5` | `4096-8192` |
+
+### Key Qwen4-35B-A3B Playbook Gotchas
+- **`reasoning_effort` enum:** Qwen4 supports **`low`**, **`high`** (recommended default for coding & agents), and **`xhigh`** (single hard answers only; avoid in multi-turn loops). Passing `"medium"` is not supported.
+- **The `off` vs. `none` trap:** The model card documents `"off"` to disable thinking, while vLLM and several OpenAI-compatible serving stacks require `"none"`. Unrecognized values may be silently ignored, so verify responses have no reasoning trace when disabling thinking.
+- **Explicit `--min-p 0`:** Stock `llama.cpp` defaults to `min_p=0.05`; `serve.sh` passes `--min-p 0` explicitly to match the Qwen4 card.
+- **`preserve_thinking` in multi-turn agents:** Qwen4 templates default to `preserve_thinking=true`. For long multi-turn agent loops, disable `preserve_thinking` (or omit `reasoning_content` from assistant history) to prevent compounding reasoning-token overhead.
+- **Prompt specificity for coding agents:** Practitioner reports and our local tests show Qwen4's most common coding-agent failure is an under-edited ("timid") patch under open-ended prompts (`"fix the bug"`). Naming the target file, exact expected behavior, and required passing test consistently improves fix rates.
+
+### Companion Setup: Ternary Bonsai 2.5 27B (Qwen 3.8 27B Lineage)
+Running **PrismML Ternary Bonsai 2.5 27B** (`~5.93 GB`, 1.76-bit ternary quant of **Qwen 3.8 27B**) alongside Qwen4 on the same GPU? See [`bonsai/README.md`](bonsai/README.md), [`bonsai/serve-bonsai.sh`](bonsai/serve-bonsai.sh), and [`examples/bonsai-client.json`](examples/bonsai-client.json) for:
+- The full cross-model sampling and `reasoning_effort` matrix (**Qwen4-35B-A3B** vs. **Qwen 3.8 27B** vs. **Bonsai 2.5 27B**)
+- Why Bonsai 2.5 rejects `"low"` effort and why PrismML recommends native `chat_template_kwargs: {"reasoning_effort": "medium"}` + `max_tokens >= 16384` over hard thinking-token chops
+- Packing rules (`PTQ1_0` on PrismML's fork vs. `Q2_0` on stock `llama.cpp >= b11556`) and consumer CUDA MTP presets (`--spec-draft-n-max 3 --spec-draft-p-min 0`).
 
 ---
 
