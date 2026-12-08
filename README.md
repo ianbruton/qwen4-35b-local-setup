@@ -2,10 +2,10 @@
 
 Ready-to-run `llama.cpp` (`llama-server`) configurations for **Qwen4-35B-A3B (`UD-IQ4_XS`)** on single consumer GPUs:
 
-- **24 GB VRAM** — RTX 3090 (measured) & RTX 4090 (same 24 GB VRAM envelope)
-- **32 GB VRAM** — RTX 5090 (estimated from the measured 24 GB VRAM envelope)
+- **24 GB VRAM** - RTX 3090 (bare-metal measured) & RTX 4090 (RunPod measured, same 24 GB VRAM envelope)
+- **32 GB VRAM** - RTX 5090 (RunPod measured)
 
-On a single **RTX 3090 (24 GB VRAM, 30 GiB system RAM)**, this setup achieves **3,523 tok/s prefill / 171.7 tok/s decode** at 49K context, fits **128K full-GPU** at **142.0 tok/s**, and scales to **256K context** at **74.1 tok/s** with zero OOMs.
+On a single **RTX 3090 (24 GB VRAM, 30 GiB system RAM)**, this setup achieves **3,523 tok/s prefill / 171.7 tok/s decode** at 49K context, fits **128K full-GPU** at **142.0 tok/s**, and scales to **256K context** at **74.1 tok/s** with zero OOMs. On an **RTX 5090 (32 GB)**, `32gb-128k-f16` hits **9,443 tok/s prefill / 247.2 tok/s decode** (`24.2 GiB` VRAM) and `32gb-256k-full-gpu` runs **61K+ prompt full-GPU** at **8,274 / 184.2 tok/s** (`25.8 GiB` VRAM).
 
 ---
 
@@ -37,16 +37,33 @@ Qwen4-35B-A3B is a **35B MoE (3B active)** model with **40 MoE layers × 256 exp
 
 ## Profiles Overview
 
-> **Honesty note:** Numbers marked **Measured** were benchmarked directly on an **RTX 3090 (24 GB)** with `unsloth/Qwen4-35B-A3B-GGUF` (`UD-IQ4_XS`) on `llama.cpp b13024` (CUDA 12.8). Entries marked **Estimated** for RTX 4090 / RTX 5090 are extrapolated from the measured 3090 VRAM footprint and have not yet been benchmarked on 4090/5090 silicon — PRs with real measurements are welcome!
+> **Measurement note:** RTX 3090 numbers were measured bare-metal on a Ryzen 7 7800X3D + NVMe (`llama.cpp b13024`, CUDA 12.8). RTX 4090 and RTX 5090 numbers were measured directly on cloud pods (`llama.cpp b13024`, CUDA 12.8, Ubuntu 24.04). Because `-ot per_layer_token_embd=CPU --lazy-mode on` faults pages from the model file on CPU, cloud FUSE-backed `/workspace` storage adds CPU page-fault latency to decode on the 4090/5090 pods; bare-metal NVMe 4090/5090 rigs will decode even faster than the cloud numbers below.
 
 | Profile | Target GPU(s) | Context | KV Cache | MoE Placement | MTP | Peak VRAM | Speed (Prefill / Decode) | Status |
 |---|---|---:|---|---|---:|---|---|---|
-| `24gb-49k-fast` | RTX 3090 / 4090 (24 GB) | 49,152 | `f16` | Full GPU | 2 | **21.91 GiB** | **3,523 / 171.7 tok/s** (38K) | **Measured (3090)** |
-| `24gb-128k-balanced` | RTX 3090 / 4090 (24 GB) | 131,072 | `q8_0` | Full GPU | 2 | **23.12 GiB** | **~3,400 / 142.0 tok/s** | **Measured (3090)** |
-| `24gb-256k-long` | RTX 3090 / 4090 (24 GB) | 262,144 | `q8_0` | CPU + 12 GiB GPU cache | 2 | **21.23 GiB** (13.37 GiB RSS) | **1,231 / 74.1 tok/s** (151K) | **Measured (3090)** |
-| `32gb-128k-f16` | RTX 5090 (32 GB) | 131,072 | `f16` | Full GPU | 2 | ~24.3 GiB | Faster than 3090 (FP16 KV) | *Estimated (untested on 5090)* |
-| `32gb-256k-full-gpu` | RTX 5090 (32 GB) | 262,144 | `q8_0` | Full GPU (no CPU MoE!) | 2 | ~26.5 GiB | Full-GPU speed at 256K | *Estimated (untested on 5090)* |
-| `32gb-256k-f16-cached` | RTX 5090 (32 GB) | 262,144 | `f16` | CPU + 14 GiB GPU cache | 2 | ~25.5 GiB | High-precision 256K KV | *Estimated (untested on 5090)* |
+| `24gb-49k-fast` | RTX 3090 (24 GB) | 49,152 | `f16` | Full GPU | 2 | **21.91 GiB** | **3,523 / 171.7 tok/s** (38K) | **Measured (3090 bare-metal)** |
+| `24gb-49k-fast` | RTX 4090 (24 GB) | 49,152 | `f16` | Full GPU | 2 | **21.05 GiB** | **7,674 / 151.9 tok/s** (8.7K, FUSE) | **Measured (4090 cloud)** |
+| `24gb-49k-fast` | RTX 5090 (32 GB) | 49,152 | `f16` | Full GPU | 2 | **21.21 GiB** | **9,308 / 231.1 tok/s** (8.7K, FUSE) | **Measured (5090 cloud)** |
+| `24gb-128k-balanced` | RTX 3090 (24 GB) | 131,072 | `q8_0` | Full GPU | 2 | **23.12 GiB** | **~3,400 / 142.0 tok/s** | **Measured (3090 bare-metal)** |
+| `24gb-128k-balanced` | RTX 4090 (24 GB) | 131,072 | `q8_0` | Full GPU | 2 | **22.31 GiB** | **7,585 / 147.7 tok/s** (8.7K, FUSE) | **Measured (4090 cloud)** |
+| `24gb-128k-balanced` | RTX 5090 (32 GB) | 131,072 | `q8_0` | Full GPU | 2 | **22.46 GiB** | **9,385 / 222.3 tok/s** (8.7K, FUSE) | **Measured (5090 cloud)** |
+| `24gb-256k-long` | RTX 3090 / 4090 (24 GB) | 262,144 | `q8_0` | CPU + 12 GiB GPU cache | 2 | **21.23 GiB** (13.37 GiB RSS) | **1,231 / 74.1 tok/s** (151K) | **Measured (3090 bare-metal)** |
+| `32gb-128k-f16` | RTX 5090 (32 GB) | 131,072 | `f16` | Full GPU | 2 | **23.65 GiB** | **9,443 / 247.2 tok/s** (26K, FUSE) | **Measured (5090 cloud)** |
+| `32gb-256k-full-gpu` | RTX 5090 (32 GB) | 262,144 | `q8_0` | Full GPU (no CPU MoE!) | 2 | **25.16 GiB** | **8,274 / 184.2 tok/s** (61K, FUSE) | **Measured (5090 cloud)** |
+| `32gb-256k-f16-cached` | RTX 5090 (32 GB) | 262,144 | `f16` | CPU + 14 GiB GPU cache | 2 | ~25.5 GiB | High-precision 256K KV | *Derived from 5090 envelope* |
+
+### Speculative Decoding: Built-In `MTP-2` vs. External `DFlash-2` (`llama.cpp b13071`)
+With `llama.cpp b13071+` (`--spec-type draft-dflash2`) and `foobarbif/Qwen4-35B-A3B-DFlash2-GGUF` (`dflash2-Qwen4-35B-A3B-Q8_0.gguf`, `412 MiB`), we benchmarked `plain`, built-in `mtp-2`, and `dflash2` (`n=3/4/7`) on sustained **512-token**, **1,024-token Official (`temp=1.0, reasoning_effort=low`)**, and **12K (`12,279`-token) context** workloads on a bare-metal RTX 3090:
+
+| Config | Peak VRAM | `512` tok (`t=0`, off) Mean / Max | `1,024` tok Official (`t=1.0, low`) | `12K` Ctx (`t=0`, off) | `12K` Ctx Official (`t=1.0, low`) |
+|---|---:|---:|---:|---:|---:|
+| `plain` (no spec) | `21,600 MiB` | `109.6` / `110.3 tok/s` | `109.8 tok/s` | `104.8 tok/s` | `106.8 tok/s` |
+| **`mtp-2`** *(built-in, zero extra file)* | `22,542 MiB` | **`163.3`** / `168.5 tok/s` | `151.3 tok/s` | `139.0 tok/s` | **`125.6 tok/s`** |
+| **`dflash2-n3`** (`+122 MiB`) | `22,664 MiB` | `150.0` / `174.9 tok/s` | `160.6 tok/s` (`+9.3`) | `126.3 tok/s` | **`125.4 tok/s`** |
+| **`dflash2-n4`** (`+99 MiB`) | `22,641 MiB` | `147.4` / **`191.6 tok/s`** | **`168.6 tok/s` (`+17.3`)** | **`139.4 tok/s`** | `114.3 tok/s` |
+| `dflash2-n7` (`+105 MiB`) | `22,647 MiB` | `131.0` / `175.6 tok/s` | `155.5 tok/s` | `117.0 tok/s` | `92.8 tok/s` *(slower than plain)* |
+
+- **Takeaway:** `dflash2-n4` wins sustained Official reasoning (`168.6` vs `151.3 tok/s`, peaking at `191.6 tok/s` on structured code) for just `+99 MiB` VRAM, while `dflash2-n7` regresses below `plain` at 12K stochastic context. For long-context agent loops, stick to **`mtp-2`** (zero extra drafter file) or **`dflash2-n3`** (`160.6` short / `125.4` at 12K).
 
 ### Key Measured Tradeoffs on 24 GB
 - **49K `f16` KV vs `q8_0` KV:** At 38K context, `f16` KV ran **171.7 tok/s** vs **152.0 tok/s** for `q8_0` KV (**+13% faster**) at 21.91 GiB VRAM.
